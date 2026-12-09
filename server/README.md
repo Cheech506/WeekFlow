@@ -1,12 +1,14 @@
 # WeekFlow API and Docker deployment
 
+**Installing the published server? Start with [the step-by-step installation guide](../deploy/INSTALL.md).** This README covers backend behavior, architecture, and development as well as deployment.
+
 WeekFlow’s backend uses Python, FastAPI, Pydantic, SQLAlchemy, Psycopg, PostgreSQL, Alembic, and Docker Compose.
 
 The core data API supports tasks, planning cycles, goals, goal milestones, recurring schedules, skipped occurrences, weekly commitments, weekly reviews, weekly task decisions, cycle reviews and their goal outcomes, brain dumps, and task templates. Cycle goal outcomes are saved together with their parent review. It also generates missing recurring tasks transactionally, converts existing tasks into recurring schedules, revises a series from a selected occurrence while preserving earlier and completed task history, and detaches one unfinished occurrence while retaining its task and skipping its old recurring slot. Complete-backup tools export, validate, preview, import, and refresh all 13 supported record collections, including recurring schedules and review history.
 
 **Current app storage:** The main app's six data providers use the Python API and PostgreSQL for everyday records. React contexts hold the loaded records for the screens. SQLite remains for device preferences, legacy migration tools, and deferred offline foundations; it is not an automatic fallback for failed API requests.
 
-**Authentication status:** Owner setup, password login, database-backed sessions, logout, login-attempt limits, and feature API protection are implemented. The frontend account form, session provider, native secure storage, browser cookie/CSRF handling, and authenticated startup boundary are connected. Saved login material is verified with the API before private data providers mount. First-run browser setup/login was confirmed through a shared private HTTPS address. Settings includes a sign-out control that ends the current device session. A local Docker installation and a private standalone iPhone build have been used together successfully. The portable release files are prepared; publishing the images and verifying a fresh installation on a separate PC remain follow-up work.
+**Authentication status:** Owner setup, password login, database-backed sessions, logout, login-attempt limits, and feature API protection are implemented. The frontend account form, session provider, native secure storage, browser cookie/CSRF handling, and authenticated startup boundary are connected. Saved login material is verified with the API before private data providers mount. First-run browser setup/login was confirmed through a shared private HTTPS address. Settings includes a sign-out control that ends the current device session. A local Docker installation and a private standalone iPhone build have been used together successfully. Versioned images have been published and pulled on a separate Linux amd64 host. First-owner setup, browser access through the optional Tailscale gateway, and account/task persistence after Compose stop/start were confirmed there. A second fresh installation on Fedora 44 ARM64 in Parallels also passed image download, container startup, browser loading, and owner setup. Independent installer testing, certificate trust on the Fedora test, phone access on replacement hosts, host reboot, and upgrades remain follow-up work.
 
 ## Frontend API clients and integration status
 
@@ -76,14 +78,17 @@ WeekFlow can run as one Docker Compose application with separate containers for 
 | Area | Status |
 |---|---|
 | Local API and web images | Built and used in the local Docker installation |
-| Packaged account setup and iPhone connection | Confirmed in the maintainer's local installation |
-| Download-only installation file | Prepared in `compose.release.yaml` |
-| ARM64 and Intel/AMD image workflow | Prepared; the first GitHub build still needs to run |
-| Published images and anonymous downloads | Not yet verified; both images must be published and accessible first |
-| Fresh installation on a separate Linux PC | Still needs end-to-end testing |
+| Packaged account setup and iPhone connection | Confirmed in the maintainer's original local installation |
+| Versioned API and web images | Published as 0.1.0-preview.1 and downloaded on a separate Linux amd64 host |
+| ARM64 and Intel/AMD image workflow | Both multi-platform image jobs completed; Fedora 44 ARM64 downloads, startup, browser loading, and owner setup also confirmed |
+| New Linux installation | Owner setup, Tailscale browser access, health, and test-task/account persistence after Compose stop/start confirmed |
+| Anonymous registry access | Images downloaded on the Linux host; a deliberately credential-free download check remains |
+| LAN plus Tailscale configuration | Optional overlay and gateway exercised on Linux; distribute both files with the instructions |
 | Public iPhone app distribution | Not available; the current standalone build uses private registered-device distribution |
 
-The release instructions below use the example version `0.1.0-preview.1`. Both images must be published and accessible before those installation commands will work.
+The release instructions use the published version 0.1.0-preview.1. The optional network configuration works with those images through a read-only Caddy configuration mount; it does not require rebuilding them. Those optional files still need to be committed and included in the downloadable installation materials.
+
+For the step-by-step Linux installation, certificate trust, optional Tailscale setup, expected results, and troubleshooting, see [Install WeekFlow with Docker](../deploy/INSTALL.md). Never distribute a completed .env, personal JSON backup, volume contents, or certificate private keys.
 
 ### Containers, images, and saved data
 
@@ -107,13 +112,15 @@ All Docker commands in this section run from the repository root, one level abov
 | `compose.yaml` | Build the API and website from the local source checkout |
 | `compose.release.yaml` | Download versioned API and web images from GitHub Container Registry |
 | `deploy/.env.example` | Settings template for an installation |
+| `compose.tailscale.yaml` and `deploy/Caddy.tailscale` | Optional host-local Tailscale entrance alongside LAN HTTPS |
+| `deploy/INSTALL.md` | Step-by-step installation and troubleshooting guide |
 | `server/compose.yaml` | Database-only setup for backend development |
 
 Choose one of the root Compose files for an installation. They use matching project/service/storage names, so they are alternative definitions for the same installation when the project name is unchanged. A fresh test alongside an existing installation needs a different project name and unused ports. A different folder or port by itself does not guarantee separate database storage.
 
 ### Configure a new installation
 
-Use Docker with the Compose plugin and Linux-container support. The release workflow targets `linux/amd64` and `linux/arm64`; successful builds and runtime checks on those targets still need confirmation. Running prebuilt images does not require Python, Node.js, or Expo on the host.
+Use Docker with the Compose plugin and Linux-container support. The release workflow built images for `linux/amd64` and `linux/arm64`. New Linux amd64 and Fedora 44 ARM64 installations have passed startup and owner setup. ARM64 reboot/persistence and upgrades remain to be checked. Running prebuilt images does not require Python, Node.js, or Expo on the host.
 
 For a new source checkout, copy `deploy/.env.example` to `.env` at the repository root. For a download-only installation, place the template and `compose.release.yaml` together and save your completed settings as `.env`. Keep an existing installation's `.env` instead of replacing it.
 
@@ -195,6 +202,29 @@ docker compose -f compose.release.yaml exec weekflow-api python -m app.issue_set
 Enter the code on the HTTPS setup screen, choose your username and password, and sign in. The command refuses to replace an existing owner. The setup code is issued through the server terminal, not a public web endpoint. Automatic setup-code output at container startup is not implemented.
 
 In the standalone iPhone app, enter the same server origin, then complete setup or sign in. Allow local-network access for WeekFlow when iOS requests it. The phone must be able to reach the server and trust its HTTPS certificate.
+
+### Optional Tailscale access alongside LAN HTTPS
+
+The optional compose.tailscale.yaml mounts deploy/Caddy.tailscale into the web container. Keep both files in the installation directory structure. Add WF_TAILSCALE_HOST (your own full Tailscale hostname) and WF_TAILSCALE_PROXY_PORT (an unused host-local port, for example 52785) to the private .env.
+
+Validate and apply the overlay:
+
+~~~bash
+docker compose -f compose.release.yaml -f compose.tailscale.yaml config --quiet
+docker compose -f compose.release.yaml -f compose.tailscale.yaml up -d --no-deps weekflow-web
+~~~
+
+The overlay adds a listener published only on 127.0.0.1. Tailscale Serve terminates remote HTTPS and forwards to that listener; only this restricted entrance supplies the API's HTTPS forwarded scheme. The LAN HTTPS site remains separate and retains its certificate state. Do not expose the plain HTTP entrance on a LAN or internet interface.
+
+Follow the server-side health check and Serve commands in [the installation guide](../deploy/INSTALL.md). Check existing Serve routes before adding WeekFlow on an unused Tailscale port; do not reset or replace routes belonging to other applications. Tailscale clients use the full HTTPS hostname and port. The local Caddy root is needed for LAN HTTPS, not for the separate Tailscale Serve HTTPS hostname. See [Tailscale's Serve reference](https://tailscale.com/docs/reference/tailscale-cli/serve).
+
+When this option is enabled, include BOTH files in subsequent commands, including owner-code issuance, stop/start, status, and logs. For example:
+
+~~~bash
+docker compose -f compose.release.yaml -f compose.tailscale.yaml exec weekflow-api python -m app.issue_setup_code
+docker compose -f compose.release.yaml -f compose.tailscale.yaml stop
+docker compose -f compose.release.yaml -f compose.tailscale.yaml up -d
+~~~
 
 ### Start, stop, and update the server address
 
@@ -836,7 +866,7 @@ The response adds `removed_recurring_tasks_count`, separate from the incoming fi
 
 ### Latest local application checkpoint
 
-The last full local application check passed **2,542 backend tests**, **2,323 frontend tests across 79 suites**, the TypeScript check, and the Git whitespace check. These are application-check results from before the portable release workflow was run. They do not establish that multi-platform image builds, registry publishing, dependency-audit remediation, or installation on a fresh PC have passed.
+The last full local application check passed **2,542 backend tests**, **2,323 frontend tests across 79 suites**, the TypeScript check, and the Git whitespace check. These application checks predate the release workflow. Image publication and the new Linux amd64 installation were verified separately as described above. Passing tests does not establish dependency-audit remediation or readiness on every deployment platform.
 
 The earlier dated results below are retained as previous checkpoints.
 
@@ -966,6 +996,8 @@ docker compose start db
 | `tests/` | Backend business, authentication, migration, concurrency, and assembled-app protection tests |
 | `../compose.yaml` | Source-build Docker installation with web/Caddy, API, migrations, and PostgreSQL |
 | `../compose.release.yaml` | Download-only installation using published versioned images |
+| `../compose.tailscale.yaml`, `../deploy/Caddy.tailscale` | Optional LAN plus Tailscale gateway configuration |
+| `../deploy/INSTALL.md` | Repeatable installation steps, checks, and troubleshooting |
 | `../deploy/.env.example` | Installation settings template, without real credentials |
 | `../deploy/Dockerfile.web`, `../deploy/Caddyfile` | Frontend build and same-origin HTTPS routing |
 | `Dockerfile`, `.dockerignore` | Backend image build and private-file exclusions |
@@ -1007,13 +1039,13 @@ The request path is **phone server selection or browser origin → account/sessi
 
 ## Remaining work
 
-The core data APIs, connected providers, account/session flow, local Docker packaging, and private standalone iPhone server selection are implemented. Portable deployment configuration and the image workflow are prepared. Before calling the downloadable package ready for other users:
+The core data APIs, connected providers, account/session flow, local Docker packaging, and private standalone iPhone server selection are implemented. Versioned images have been published and a new Linux amd64 installation has passed owner setup, Tailscale browser access, health, and account/task persistence after Compose stop/start. Before calling the downloadable package ready for other users:
 
-- Run the first GitHub builds and resolve failures on either processor architecture.
-- Publish both versioned images, configure package access, and verify downloads from a clean machine.
-- Test a fresh Linux-PC installation using the documented settings, HTTPS trust, one-time owner setup, and phone/browser connections.
+- Commit and distribute the optional Tailscale files and the tested download-and-run installation guide; have another person follow it without maintainer-specific settings.
+- Verify deliberately credential-free image downloads, ARM64 persistence/reboot and upgrade behavior, and any claimed NAS platform support. ARM64 downloads, startup, browser loading, and owner setup were confirmed on Fedora 44.
+- Finish LAN certificate trust and phone access checks on the new Linux instance.
 - Import an up-to-date application backup and verify completion history, recurring skips, links, and review records. Keep the old installation and its storage until verification finishes.
-- Verify container restart and host reboot behavior, data/certificate persistence, and the operator backup and upgrade process.
+- Verify host reboot behavior, certificate persistence, and the operator backup and upgrade process. Compose stop/start already preserved the test account and task on the new Linux host.
 - Finish live lifecycle checks for repeat login, app restart, expiry, logout, rejected direct API access, and cross-device updates.
 - Review the reported dependency-audit findings. Passing application tests or building an image does not establish that those findings are resolved.
 - Document and test least-privilege database roles, password change/recovery, broader session management, and cleanup of expired session/counter records.

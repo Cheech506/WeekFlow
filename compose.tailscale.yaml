@@ -1,0 +1,18 @@
+# Optional Tailscale access alongside LAN HTTPS.
+# Use together with compose.release.yaml.
+services:
+  weekflow-web:
+    environment:
+      WF_TAILSCALE_HOST: ${WF_TAILSCALE_HOST:?Set WF_TAILSCALE_HOST}
+    ports:
+      # Only this computer can reach the HTTP entrance.
+      # Tailscale Serve provides HTTPS to remote devices.
+      - "127.0.0.1:${WF_TAILSCALE_PROXY_PORT:-52785}:8080"
+    volumes:
+      - type: bind
+        source: ./deploy/Caddy.tailscale
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z

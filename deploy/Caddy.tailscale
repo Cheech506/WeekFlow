@@ -1,11 +1,14 @@
-# Optional Docker gateway for Tailscale Serve.
-# Keep the Compose host bind address at 127.0.0.1.
-# WF_TAILSCALE_HOST must be this Mac's full .ts.net hostname, without a scheme,
-# path, or port. Serve forwards HTTPS requests to http://127.0.0.1:9080.
-# This file preserves the existing local HTTPS listener as well.
+# Optional WeekFlow gateway for LAN HTTPS and Tailscale Serve together.
+# Use with compose.tailscale.yaml and set WF_TAILSCALE_HOST in .env.
+# The LAN address continues to use Caddy's existing HTTPS certificate authority.
+# Tailscale Serve terminates remote HTTPS and uses a host-local HTTP connection.
 {
 	# Configuration changes will be applied by restarting the web container.
 	admin off
+
+	# IP-address clients can omit the TLS server name (SNI).
+	# Use the configured hostname or IP, without its scheme or port.
+	default_sni {$WF_TLS_SERVER_NAME:localhost}
 
 	# Trust local certificates on the client devices during installation.
 	# Installing trust inside this container would not trust clients' browsers.
@@ -51,9 +54,10 @@
 	}
 }
 
-# Private Tailscale entrance. Only the configured hostname matches this site.
-# The browser and native client both use the external HTTPS address.
-http://{$WF_TAILSCALE_HOST}:80 {
+# Tailscale Serve forwards the external HTTPS hostname to this HTTP listener.
+# Publish container port 8080 only on the Docker host's loopback address.
+# Keep the separate LAN HTTP redirect and HTTPS listeners unchanged.
+http://{$WF_TAILSCALE_HOST}:8080 {
 	# The web Dockerfile will copy the built frontend into this directory.
 	root * /srv
 	encode zstd gzip
