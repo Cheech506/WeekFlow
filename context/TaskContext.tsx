@@ -22,6 +22,7 @@ import {
   createApiTaskFromTemplate, createApiTaskTemplate, deleteApiTaskTemplate,
   fetchApiTaskTemplates, updateApiTaskTemplate, type ApiTaskTemplate,
 } from '@/lib/api/taskTemplateApi';
+import { getTaskCompletionMoments } from '@/lib/celebrationUtils';
 import { getLocalDateKey, getNextOccurrenceDateKey } from '@/lib/dateUtils';
 import type {
   CreateRecurringRuleInput, DeleteRecurringRuleMode, RecurrenceFrequency,
@@ -329,8 +330,10 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   const completeTask = useCallback(async (id: number) => {
     if (tasksRef.current.find((task) => task.id === id)?.completed) return;
     await saveChange(`task:${id}`, () => updateApiTask(id, { completed: true }), (record) => {
+      const wasCompleted = tasksRef.current.find(task => task.id === id)?.completed;
+      const moments = getTaskCompletionMoments(record, tasksRef.current);
       putTask(record);
-      celebrate('task', record.title);
+      if (record.completed && !wasCompleted) celebrate('task', record.title, { taskMoments: moments });
     });
   }, [celebrate, putTask, saveChange]);
 

@@ -2,10 +2,10 @@ import { useState } from 'react';
 import {
   Pressable,
   ScrollView,
-  StyleSheet,
   TextInput,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import type { Goal } from '@/context/GoalContext';
 import { getPlanningCycleDisplayName } from '@/lib/cycleIdentityUtils';
@@ -317,7 +317,7 @@ function FilterPill({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   card: {
     padding: 16,
     borderRadius: 16,

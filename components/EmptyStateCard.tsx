@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentProps } from 'react';
-import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
+import { StyleProp, ViewStyle } from 'react-native';
 
+import { appearanceColor, createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 
 type EmptyStateCardProps = {
@@ -25,7 +26,7 @@ export function EmptyStateCard({
   return (
     <View style={[styles.card, style]}>
       <View style={styles.iconWrap}>
-        <Ionicons name={icon} size={20} color="#475569" />
+        <Ionicons name={icon} size={20} color={appearanceColor('text', '#475569')} />
       </View>
 
       <View style={styles.copy}>
@@ -38,7 +39,7 @@ export function EmptyStateCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',

@@ -2,8 +2,10 @@ import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch } from 'react-native';
+import { Platform, Pressable, ScrollView, Switch } from 'react-native';
 
+import { AppearanceSettings } from '@/components/AppearanceSettings';
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { ScreenIntro } from '@/components/ScreenIntro';
 import { Text, View } from '@/components/Themed';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -15,6 +17,7 @@ import { useCycleReviews } from '@/context/CycleReviewContext';
 import { useGoals } from '@/context/GoalContext';
 import { useTasks } from '@/context/TaskContext';
 import { useWeeklyReviews } from '@/context/WeeklyReviewContext';
+import { COMPLETION_FEEDBACK_OPTIONS, type CompletionFeedbackKey } from '@/lib/celebrationUtils';
 import { ApiError } from '@/lib/api/apiClient';
 import { exportApiBackup } from '@/lib/api/backupExportApi';
 import { refreshApiBackup, type BackupRefreshResult } from '@/lib/api/backupMigrationApi';
@@ -116,7 +119,10 @@ export default function SettingsScreen() {
   const noteData = useBrainDumps();
   const weeklyData = useWeeklyReviews();
   const reportData = useCycleReviews();
-  const { celebrationsEnabled, isLoadingCelebrationPreference, setCelebrationsEnabled } = useCelebrations();
+  const {
+    celebrationsEnabled, feedbackPreferences, isLoadingCelebrationPreference,
+    setCelebrationsEnabled, setFeedbackPreference, previewCelebration,
+  } = useCelebrations();
   const { tasks, recurringRules, taskTemplates, refreshTasks } = taskData;
   const { goals, milestones, refreshGoals } = goalData;
   const { cycles, refreshCycles } = cycleData;
@@ -388,17 +394,21 @@ export default function SettingsScreen() {
     goalOutcomes,
   ]);
 
-  async function handleCelebrationToggle(enabled: boolean) {
+  async function handleCelebrationToggle(enabled: boolean, key?: CompletionFeedbackKey) {
     if (signOutInProgressRef.current || preferenceInProgressRef.current || isLoadingCelebrationPreference || !mountedRef.current) return;
     preferenceInProgressRef.current = true;
     setIsSavingPreference(true);
     setPreferenceMessage(null);
     try {
       // Preferences remain device-local; productivity data comes from the API.
-      await setCelebrationsEnabled(enabled);
-      if (mountedRef.current) setPreferenceMessage({
-        tone: 'success', text: enabled ? 'Completion celebrations are on.' : 'Completion celebrations are off.',
-      });
+      if (key) {
+        await setFeedbackPreference(key, enabled);
+      } else {
+        await setCelebrationsEnabled(enabled);
+        if (mountedRef.current) setPreferenceMessage({
+          tone: 'success', text: enabled ? 'Completion celebrations are on.' : 'Completion celebrations are off.',
+        });
+      }
     } catch {
       if (mountedRef.current) setPreferenceMessage({
         tone: 'error', text: 'WeekFlow could not save that completion-feedback setting.',
@@ -434,6 +444,7 @@ export default function SettingsScreen() {
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
   const expoSdk = Constants.expoConfig?.sdkVersion ?? 'Not reported';
+  const webRelease = process.env.EXPO_PUBLIC_WEEKFLOW_RELEASE?.trim() || 'Local build';
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}
@@ -496,19 +507,42 @@ export default function SettingsScreen() {
         ) : null}
       </View>
 
+      <AppearanceSettings />
+
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Completion Feedback</Text>
         <View style={[styles.preferenceCard, cardColor]}>
           <View style={styles.preferenceCopy}>
             <Text style={styles.preferenceTitle}>Completion Celebrations</Text>
             <Text style={[styles.description, mutedColor]}>
-              Show success feedback after completing tasks, goals, and cycles.
-              WeekFlow follows your device&apos;s Reduce Motion preference.
+              Turn all celebrations on or off. Your individual choices are saved on this device.
             </Text>
           </View>
           <Switch accessibilityLabel="Completion celebrations" value={celebrationsEnabled}
             disabled={isSigningOut || isLoadingCelebrationPreference || isSavingPreference}
             onValueChange={enabled => { void handleCelebrationToggle(enabled); }} />
+        </View>
+        <View style={[styles.feedbackOptions, cardColor]}>
+          {COMPLETION_FEEDBACK_OPTIONS.map(({ key, label, description }, index) => (
+            <View key={key} style={[styles.feedbackOption, index > 0 && styles.feedbackOptionDivider]}>
+              <View style={styles.preferenceCopy}>
+                <Text style={styles.preferenceTitle}>{label}</Text>
+                <Text style={[styles.description, mutedColor]}>{description}</Text>
+              </View>
+              <View style={styles.feedbackActions}>
+                <Switch accessibilityLabel={label} value={feedbackPreferences[key]}
+                  disabled={!celebrationsEnabled || isSigningOut || isLoadingCelebrationPreference || isSavingPreference}
+                  onValueChange={enabled => { void handleCelebrationToggle(enabled, key); }} />
+                <Pressable
+                  accessibilityRole="button" accessibilityLabel={`Preview ${label}`}
+                  disabled={isSigningOut} style={[styles.previewButton, isSigningOut && styles.disabled]}
+                  onPress={() => previewCelebration(key)}
+                >
+                  <Text style={styles.buttonText}>Preview</Text>
+                </Pressable>
+              </View>
+            </View>
+          ))}
         </View>
         {preferenceMessage ? (
           <Text accessibilityLiveRegion="polite" style={preferenceMessage.tone === 'error' ? styles.error : styles.success}>
@@ -625,6 +659,12 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>About WeekFlow</Text>
         <View style={[styles.infoCard, cardColor]}>
           <View style={styles.infoRow}><Text>App version</Text><Text>{appVersion}</Text></View>
+          {Platform.OS === 'web' && (
+            <View style={styles.infoRow}>
+              <Text>Web release</Text>
+              <Text selectable>{webRelease}</Text>
+            </View>
+          )}
           <View style={styles.infoRow}><Text>Expo SDK</Text><Text>{expoSdk}</Text></View>
           <View style={styles.infoRow}><Text>Data storage</Text><Text>PostgreSQL</Text></View>
         </View>
@@ -637,7 +677,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   page: { flex: 1 },
   content: { width: '100%', alignSelf: 'center', padding: 20, paddingBottom: 48, gap: 28 },
   section: { gap: 12, backgroundColor: 'transparent' },
@@ -662,6 +702,11 @@ const styles = StyleSheet.create({
   preferenceCard: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderWidth: 1, borderRadius: 14 },
   preferenceCopy: { flex: 1, gap: 8, backgroundColor: 'transparent' },
   preferenceTitle: { fontSize: 16, fontWeight: '700' },
+  feedbackOptions: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 16 },
+  feedbackOption: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 16, backgroundColor: 'transparent' },
+  feedbackOptionDivider: { borderTopWidth: 1, borderTopColor: '#dbeafe' },
+  feedbackActions: { alignItems: 'flex-end', gap: 4, backgroundColor: 'transparent' },
+  previewButton: { minHeight: 36, paddingHorizontal: 4, justifyContent: 'center' },
   infoCard: { borderWidth: 1, borderRadius: 14, padding: 16, gap: 14 },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, backgroundColor: 'transparent' },
   success: { color: '#047857', fontWeight: '600' },

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Pressable,
-  StyleSheet,
-} from 'react-native';
+  } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import { formatDateKey } from '@/lib/dateUtils';
 import type { WeeklyReviewStatus } from '@/lib/weeklyReview';
@@ -218,7 +218,7 @@ function DecisionButton({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   card: {
     padding: 16,
     borderRadius: 16,

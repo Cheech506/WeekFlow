@@ -1,6 +1,7 @@
 import { Link, Stack } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 
 export default function NotFoundScreen() {
@@ -18,7 +19,7 @@ export default function NotFoundScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   container: {
     flex: 1,
     alignItems: 'center',

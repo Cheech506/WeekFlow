@@ -3,10 +3,10 @@ import {
   Alert,
   Pressable,
   ScrollView,
-  StyleSheet,
   useWindowDimensions,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { ActiveTaskFilters } from '@/components/ActiveTaskFilters';
 import { GuidedWeeklyReviewCard } from '@/components/GuidedWeeklyReviewCard';
 import { ScreenIntro } from '@/components/ScreenIntro';
@@ -729,7 +729,7 @@ export default function WeeklyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   page: { flex: 1 },
   content: {
     width: '100%',

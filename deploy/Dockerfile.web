@@ -17,6 +17,7 @@ RUN npm ci --include=dev --no-audit --no-fund
 
 # The root .dockerignore controls which project files enter this stage.
 COPY . .
+ARG EXPO_PUBLIC_WEEKFLOW_RELEASE=
 RUN npx --no-install expo export --platform web \
     && test -s dist/index.html
 

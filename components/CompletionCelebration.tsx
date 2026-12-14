@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   Pressable,
   StyleSheet,
@@ -8,32 +7,15 @@ import {
   View,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { useCelebrations } from '@/context/CelebrationContext';
 
 export function CompletionCelebration() {
-  const { activeCelebration, dismissCelebration } = useCelebrations();
+  const { activeCelebration, dismissCelebration, feedbackPreferences, reduceMotion } = useCelebrations();
+  const showTaskCheckmark = Boolean(activeCelebration?.taskCheckmark && (feedbackPreferences.task || activeCelebration.preview));
+  const pulseSymbol = showTaskCheckmark || (activeCelebration?.kind === 'milestone' && activeCelebration.preview);
   const progress = useRef(new Animated.Value(0)).current;
-  const [reduceMotion, setReduceMotion] = useState(false);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        if (isMounted) setReduceMotion(enabled);
-      })
-      .catch(() => undefined);
-
-    const subscription = AccessibilityInfo.addEventListener(
-      'reduceMotionChanged',
-      setReduceMotion
-    );
-
-    return () => {
-      isMounted = false;
-      subscription.remove();
-    };
-  }, []);
+  const burst = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!activeCelebration) {
@@ -42,6 +24,7 @@ export function CompletionCelebration() {
     }
 
     progress.stopAnimation();
+    burst.setValue(0);
 
     if (reduceMotion) {
       progress.setValue(1);
@@ -54,6 +37,9 @@ export function CompletionCelebration() {
         mass: 0.8,
         useNativeDriver: true,
       }).start();
+      if (activeCelebration.confetti || pulseSymbol) {
+        Animated.timing(burst, { toValue: 1, duration: 650, useNativeDriver: true }).start();
+      }
     }
 
     const timeout = setTimeout(
@@ -64,12 +50,15 @@ export function CompletionCelebration() {
     return () => {
       clearTimeout(timeout);
       progress.stopAnimation();
+      burst.stopAnimation();
     };
   }, [
     activeCelebration,
+    burst,
     dismissCelebration,
     progress,
     reduceMotion,
+    pulseSymbol,
   ]);
 
   if (!activeCelebration) return null;
@@ -113,10 +102,16 @@ export function CompletionCelebration() {
           onPress={dismissCelebration}
           style={styles.pressable}
         >
-          <View
+          <Animated.View
             style={[
               styles.symbol,
+              pulseSymbol && !reduceMotion && {
+                transform: [{ scale: burst.interpolate({
+                  inputRange: [0, 0.28, 0.53, 1], outputRange: [0.8, 1.3, 0.97, 1],
+                }) }],
+              },
               isCompact && styles.compactSymbol,
+              showTaskCheckmark && styles.checkSymbol,
               isStrong && styles.strongSymbol,
             ]}
           >
@@ -126,11 +121,11 @@ export function CompletionCelebration() {
                 isCompact && styles.compactSymbolText,
               ]}
             >
-              {activeCelebration.symbol}
+              {showTaskCheckmark ? '✓' : activeCelebration.symbol}
             </Text>
-          </View>
+          </Animated.View>
 
-          <View style={styles.copy}>
+          <View style={styles.copy} accessibilityLiveRegion="polite">
             {activeCelebration.eyebrow ? (
               <Text style={styles.eyebrow}>
                 {activeCelebration.eyebrow}
@@ -161,12 +156,39 @@ export function CompletionCelebration() {
             ) : null}
           </View>
         </Pressable>
+        {activeCelebration.confetti && !reduceMotion ? <Confetti progress={burst} /> : null}
       </Animated.View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const confettiPieces = [
+  { x: -97, y: -28, color: '#2563eb' }, { x: -73, y: 28, color: '#15803d' },
+  { x: -49, y: -48, color: '#b45309' }, { x: -22, y: 36, color: '#7c3aed' },
+  { x: 5, y: -48, color: '#15803d' }, { x: 27, y: 35, color: '#2563eb' },
+  { x: 51, y: -48, color: '#7c3aed' }, { x: 75, y: 28, color: '#b45309' },
+  { x: 99, y: -28, color: '#2563eb' },
+];
+
+function Confetti({ progress }: { progress: Animated.Value }) {
+  return (
+    <View pointerEvents="none" style={styles.confetti}>
+      {confettiPieces.map(({ x, y, color }) => (
+        <Animated.View key={x} style={[styles.confettiPiece, {
+          backgroundColor: color,
+          opacity: progress.interpolate({ inputRange: [0, 0.16, 0.75, 1], outputRange: [0, 1, 1, 0] }),
+          transform: [
+            { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, x] }) },
+            { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, y] }) },
+            { rotate: `${x * 2}deg` },
+          ],
+        }]} />
+      ))}
+    </View>
+  );
+}
+
+const styles = createAppearanceStyles({
   overlay: {
     ...StyleSheet.absoluteFill,
     zIndex: 1000,
@@ -217,6 +239,9 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     backgroundColor: '#2563eb',
   },
+  checkSymbol: { borderRadius: 8 },
+  confetti: { position: 'absolute', top: 20, left: '50%' },
+  confettiPiece: { position: 'absolute', width: 6, height: 8, borderRadius: 1 },
   strongSymbol: {
     backgroundColor: '#7c3aed',
   },

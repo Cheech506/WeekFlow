@@ -75,6 +75,9 @@ jobs:
           # Docker registry names must be lowercase.
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           echo "tag=ghcr.io/$owner/$IMAGE_NAME:$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$IMAGE_NAME" == weekflow-web ]]; then
+            echo "web_build_arg=EXPO_PUBLIC_WEEKFLOW_RELEASE=$VERSION" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Enable builds for ARM and Intel/AMD processors
         uses: docker/setup-qemu-action@v4
@@ -98,6 +101,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
           tags: ${{ steps.image.outputs.tag }}
+          build-args: ${{ steps.image.outputs.web_build_arg }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

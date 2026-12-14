@@ -6,6 +6,7 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import { useCycle } from '@/context/CycleContext';
 import type { Task } from '@/context/TaskContext';
@@ -357,7 +358,7 @@ export function TaskCardActionsMenu({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   compactActions: {
     gap: 7,
     backgroundColor: 'transparent',

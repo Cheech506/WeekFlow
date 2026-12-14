@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
-  StyleSheet,
   TextInput,
   useWindowDimensions,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { ActiveTaskFilters } from '@/components/ActiveTaskFilters';
 import { EmptyStateCard } from '@/components/EmptyStateCard';
 import InboxOverviewCard from '@/components/InboxOverviewCard';
@@ -3598,7 +3598,7 @@ export default function InboxScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   page: { flex: 1 },
   content: {
     width: '100%',

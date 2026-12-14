@@ -1,5 +1,6 @@
-import { StyleSheet, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import {
   MAX_CYCLE_NAME_LENGTH,
@@ -67,7 +68,7 @@ export default function CycleIdentityFields({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   container: {
     gap: 14,
     backgroundColor: 'transparent',

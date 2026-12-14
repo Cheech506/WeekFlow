@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
-  StyleSheet,
   TextInput,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import type { Task } from '@/context/TaskContext';
 import { formatDateKey } from '@/lib/dateUtils';
@@ -383,7 +383,7 @@ export function WeeklyCommitmentsCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   expandedBody: { backgroundColor: 'transparent' },
   chevron: { color: '#6d28d9', fontSize: 16, fontWeight: '900' },
   card: {

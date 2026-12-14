@@ -40,6 +40,7 @@ import { makeTask } from '@/__tests__/testFactories';
 import { ApiError } from '@/lib/api/apiClient';
 import { exportApiBackup } from '@/lib/api/backupExportApi';
 import { refreshApiBackup, type BackupImportCounts, type BackupRefreshResult } from '@/lib/api/backupMigrationApi';
+import { DEFAULT_COMPLETION_FEEDBACK } from '@/lib/celebrationUtils';
 import type { WeekFlowBackup } from '@/lib/backupValidation';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -49,6 +50,7 @@ import { Platform } from 'react-native';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let refreshes: Array<jest.Mock<Promise<void>, []>>;
 const setCelebrationsEnabled = jest.fn<Promise<void>, [boolean]>();
+const setFeedbackPreference = jest.fn<Promise<void>, [key: string, enabled: boolean]>();
 let root: ReturnType<typeof createRoot> | undefined;
 let busy = false;
 let auth: AuthContextValue;
@@ -158,7 +160,8 @@ beforeEach(() => {
     refreshCycleReviews: refreshes[5] } as unknown as ReturnType<typeof useCycleReviews>);
   setCelebrationsEnabled.mockResolvedValue(undefined);
   jest.mocked(useCelebrations).mockReturnValue({ celebrationsEnabled: true, isLoadingCelebrationPreference: false,
-    setCelebrationsEnabled } as unknown as ReturnType<typeof useCelebrations>);
+    setCelebrationsEnabled, feedbackPreferences: DEFAULT_COMPLETION_FEEDBACK,
+    setFeedbackPreference } as unknown as ReturnType<typeof useCelebrations>);
 });
 afterEach(async () => {
   if (root) await act(async () => { root!.unmount(); });
@@ -660,4 +663,14 @@ test('logout can settle after Settings unmounts without navigating', async () =>
   await act(async () => { request.resolve(); });
   expect(signOut).toHaveBeenCalledTimes(1);
   expect(router.push).not.toHaveBeenCalled();
+});
+
+test('can switch off milestone feedback independently', async () => {
+  setFeedbackPreference.mockResolvedValue(undefined);
+  await mount();
+  const milestone = root!.container.queryAll(node =>
+    node.type === 'Switch' && node.props.accessibilityLabel === 'Milestone reached')[0];
+  await act(async () => { milestone.props.onValueChange(false); });
+  expect(setFeedbackPreference).toHaveBeenCalledWith('milestone', false);
+  expect(setCelebrationsEnabled).not.toHaveBeenCalled();
 });

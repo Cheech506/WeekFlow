@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
-  StyleSheet,
   TextInput,
   useWindowDimensions,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import CycleIdentityFields from '@/components/CycleIdentityFields';
 import CycleReviewPanel from '@/components/CycleReviewPanel';
 import { EmptyStateCard } from '@/components/EmptyStateCard';
@@ -16,6 +16,7 @@ import GoalAnalyticsCard from '@/components/GoalAnalyticsCard';
 import GoalCompletionPanel from '@/components/GoalCompletionPanel';
 import GoalDashboardOverview from '@/components/GoalDashboardOverview';
 import GoalMilestoneManager from '@/components/GoalMilestoneManager';
+import { GoalTimelineOverview } from '@/components/GoalTimelineOverview';
 import PastCycleFolder from '@/components/PastCycleFolder';
 import { ScreenIntro } from '@/components/ScreenIntro';
 import { Text, View } from '@/components/Themed';
@@ -402,7 +403,7 @@ export default function TwelveWeekGoalsScreen() {
    * second analytics snapshot or introduce another source of truth.
    */
   const dashboardSnapshot =
-    currentCycle && cycleProgress?.state === 'active'
+    currentCycle
       ? calculateGoalDashboardSnapshot(
           tasks,
           goals,
@@ -983,11 +984,23 @@ export default function TwelveWeekGoalsScreen() {
               />
             </View>
 
-            {dashboardSnapshot ? (
+            {dashboardSnapshot && cycleProgress.state === 'active' ? (
               <GoalDashboardOverview
                 snapshot={dashboardSnapshot}
                 onOpenDaily={openDaily}
                 onOpenWeekly={openWeekly}
+              />
+            ) : null}
+
+            {dashboardSnapshot && !isLoading ? (
+              <GoalTimelineOverview
+                key={currentCycle.id}
+                cycleStartDate={currentCycle.startDate}
+                cycleEndDate={currentCycle.endDate}
+                goals={cycleGoals}
+                goalSummaries={dashboardSnapshot.goals}
+                tasks={tasks}
+                milestones={milestones}
               />
             ) : null}
 
@@ -1181,6 +1194,7 @@ export default function TwelveWeekGoalsScreen() {
           </>
         )}
       </View>
+
 
       <View
         style={[
@@ -1806,7 +1820,7 @@ export default function TwelveWeekGoalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   page: {
     flex: 1,
   },

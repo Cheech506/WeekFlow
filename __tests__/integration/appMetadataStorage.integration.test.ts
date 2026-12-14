@@ -26,6 +26,20 @@ describe('app metadata storage integration', () => {
     await expect(getCompletionCelebrationsEnabled()).resolves.toBe(true);
   });
 
+  test('stores independent switches and claims list cleared at most once per day', async () => {
+    const { getCompletionFeedbackPreferences, setCompletionFeedbackPreference,
+      claimDayClearCelebration } = await import('../../lib/appMetadataStorage');
+    await setCompletionFeedbackPreference('milestone', false);
+    await expect(getCompletionFeedbackPreferences()).resolves.toMatchObject({
+      milestone: false, dayClear: true, goal: true, task: true, welcomeBack: true,
+    });
+
+    const claims = await Promise.all([claimDayClearCelebration('2026-12-14'), claimDayClearCelebration('2026-12-14')]);
+    expect(claims.sort()).toEqual([false, true]);
+    await expect(claimDayClearCelebration('2026-12-15')).resolves.toBe(true);
+    await expect(claimDayClearCelebration('2026-12-14')).resolves.toBe(false);
+  });
+
   test('records and updates successful backup activity for this device', async () => {
     const {
       getBackupActivity,

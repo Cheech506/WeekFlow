@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import { fetchApiTasks, type ApiTask } from '@/lib/api/taskApi';
 
@@ -111,7 +112,7 @@ export default function ServerTasksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   content: { padding: 24, gap: 20 },
   title: { fontSize: 24, fontWeight: '800' },
   subtitle: { fontSize: 18, fontWeight: '700' },

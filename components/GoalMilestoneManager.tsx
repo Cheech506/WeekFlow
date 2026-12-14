@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
-  StyleSheet,
   TextInput,
 } from 'react-native';
 
+import { MilestonePulse } from '@/components/CompletionFeedbackMotion';
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import { useGoals } from '@/context/GoalContext';
 import { formatDateKey } from '@/lib/dateUtils';
@@ -231,9 +232,11 @@ export default function GoalMilestoneManager({
                             'The milestone completion could not be changed.'
                           )}
                         >
-                          <Text style={styles.checkText}>
-                            {milestone.completed ? '☑' : '☐'}
-                          </Text>
+                          <MilestonePulse id={milestone.id} completed={milestone.completed}>
+                            <Text style={styles.checkText}>
+                              {milestone.completed ? '☑' : '☐'}
+                            </Text>
+                          </MilestonePulse>
                         </Pressable>
 
                         <View style={styles.milestoneTextWrap}>
@@ -348,7 +351,7 @@ export default function GoalMilestoneManager({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   wrapper: {
     borderWidth: 1,
     borderColor: '#dbeafe',

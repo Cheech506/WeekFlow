@@ -252,7 +252,12 @@ export function GoalProvider({ children }: { children: React.ReactNode }) {
     // The backend computes completion totals from its own task/milestone links.
     return saveChange(`goal:${id}`, () => completeApiGoal(id, reflection), (record) => {
       putGoal(record);
-      celebrate('goal', record.title);
+      if (record.completed) {
+        celebrate('goal', record.title, { recap: {
+          tasksCompleted: record.completionTaskCompleted,
+          milestonesCompleted: record.completionMilestoneCompleted,
+        } });
+      }
     });
   }, [celebrate, putGoal, saveChange]);
 
@@ -304,8 +309,14 @@ export function GoalProvider({ children }: { children: React.ReactNode }) {
       if (!milestone) throw new Error('Refresh milestones before changing this record.');
       return updateApiGoalMilestone(id, { completed: !milestone.completed });
     },
-    putMilestone
-  ), [putMilestone, saveChange]);
+    (milestone) => {
+      const wasCompleted = milestonesRef.current.find(record => record.id === id)?.completed;
+      putMilestone(milestone);
+      if (milestone.completed && !wasCompleted) {
+        celebrate('milestone', milestone.title, { milestoneId: milestone.id });
+      }
+    }
+  ), [celebrate, putMilestone, saveChange]);
 
   const deleteMilestone = useCallback((id: number) => saveChange(
     `milestone:${id}`,

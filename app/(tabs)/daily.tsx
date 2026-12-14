@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
-  StyleSheet,
   useWindowDimensions,
 } from 'react-native';
 
+import { CompletionProgressFill } from '@/components/CompletionFeedbackMotion';
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { ActiveTaskFilters } from '@/components/ActiveTaskFilters';
 import { EmptyStateCard } from '@/components/EmptyStateCard';
 import { ScreenIntro } from '@/components/ScreenIntro';
@@ -130,6 +131,8 @@ export default function DailyScreen() {
    * screen only needs to display the returned statistics.
    */
   const progressStats = calculateProgressStats(tasks);
+  const todayTotal = progressStats.completedToday + activeTasks.length;
+  const todayPercentage = todayTotal > 0 ? Math.round(100 * progressStats.completedToday / todayTotal) : 0;
 
   async function handleScheduleDate(dateKey: string) {
     if (!datePickerTask) return;
@@ -206,6 +209,14 @@ export default function DailyScreen() {
           {activeBrainDumps.length} brain dump note
           {activeBrainDumps.length === 1 ? '' : 's'}
         </Text>
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel="Today’s task progress"
+          accessibilityValue={{ min: 0, max: 100, now: todayPercentage }}
+          style={styles.todayProgressTrack}
+        >
+          <CompletionProgressFill percentage={todayPercentage} style={styles.todayProgressFill} />
+        </View>
       </View>
 
       <ActiveTaskFilters
@@ -620,7 +631,7 @@ export default function DailyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   archiveError: {
     color: '#b91c1c',
     marginBottom: 12,
@@ -666,6 +677,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#ecfdf5',
     marginBottom: 14,
   },
+  todayProgressTrack: { height: 8, marginTop: 10, borderRadius: 8, overflow: 'hidden', backgroundColor: '#dbeafe' },
+  todayProgressFill: { height: '100%', backgroundColor: '#2563eb', borderRadius: 8 },
   progressTitle: {
     fontSize: 16,
     fontWeight: '700',

@@ -27,7 +27,7 @@ from app.services.session_tokens import (
 
 ClientType = Literal["web", "native"]
 SESSION_LIFETIME = timedelta(hours=8)
-SESSION_IDLE_TIMEOUT = timedelta(minutes=30)
+SESSION_IDLE_TIMEOUT = timedelta(hours=6)
 
 
 class SessionServiceError(RuntimeError):

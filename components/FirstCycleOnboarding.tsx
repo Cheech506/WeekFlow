@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { Pressable, TextInput } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import CycleIdentityFields from '@/components/CycleIdentityFields';
 import { Text, View } from '@/components/Themed';
 import { formatDateKey } from '@/lib/dateUtils';
@@ -133,7 +134,7 @@ export default function FirstCycleOnboarding({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   container: {
     gap: 14,
     backgroundColor: 'transparent',

@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import type { CycleReviewSnapshot } from '@/lib/cycleReviewUtils';
 
@@ -52,7 +53,7 @@ export default function CycleReportSummary({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -1,27 +1,10 @@
-import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { Pressable, useWindowDimensions } from 'react-native';
+
+import { CompletionProgressFill } from '@/components/CompletionFeedbackMotion';
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 
 import { Text, View } from './Themed';
-import type {
-  DashboardGoalSummary,
-  GoalDashboardSnapshot,
-} from '../lib/dashboardUtils';
-
-function getProgressWidth(percentage: number): `${number}%` {
-  const safePercentage = Math.min(100, Math.max(0, percentage));
-  return `${safePercentage}%`;
-}
-
-function getHealthStyle(status: DashboardGoalSummary['healthStatus']) {
-  if (status === 'healthy') return styles.healthHealthy;
-  if (status === 'needsAttention') return styles.healthAttention;
-  return styles.healthNoActivity;
-}
-
-function getHealthTextStyle(status: DashboardGoalSummary['healthStatus']) {
-  if (status === 'healthy') return styles.healthTextHealthy;
-  if (status === 'needsAttention') return styles.healthTextAttention;
-  return styles.healthTextNoActivity;
-}
+import type { GoalDashboardSnapshot } from '../lib/dashboardUtils';
 
 type GoalDashboardOverviewProps = {
   snapshot: GoalDashboardSnapshot;
@@ -34,8 +17,8 @@ export default function GoalDashboardOverview({
   onOpenDaily,
   onOpenWeekly,
 }: GoalDashboardOverviewProps) {
-  const { width } = useWindowDimensions();
-  const useTwoColumns = width >= 900;
+  const { width, fontScale } = useWindowDimensions();
+  const useThreeColumns = width / Math.max(1, fontScale) >= 1050;
   const visibleCommitments = snapshot.commitments.slice(0, 3);
 
   return (
@@ -44,16 +27,16 @@ export default function GoalDashboardOverview({
         <View style={styles.dashboardHeaderText}>
           <Text style={styles.dashboardTitle}>Your Week at a Glance</Text>
           <Text style={styles.dashboardSubtitle}>
-            Today, weekly commitments, streaks, and goal health in one place.
+            Today’s tasks, weekly commitments, and streaks.
           </Text>
         </View>
       </View>
 
-      <View style={styles.summaryGrid}>
+      <View style={[styles.summaryGrid, useThreeColumns && styles.summaryGridWide]}>
         <View
           style={[
             styles.summaryCard,
-            useTwoColumns && styles.summaryCardHalf,
+            useThreeColumns && styles.summaryCardColumn,
           ]}
         >
           <View style={styles.summaryHeadingRow}>
@@ -97,19 +80,14 @@ export default function GoalDashboardOverview({
             </Text>
           </View>
           <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: getProgressWidth(snapshot.todayCompletionRate) },
-              ]}
-            />
+            <CompletionProgressFill percentage={snapshot.todayCompletionRate} style={styles.progressFill} />
           </View>
         </View>
 
         <View
           style={[
             styles.summaryCard,
-            useTwoColumns && styles.summaryCardHalf,
+            useThreeColumns && styles.summaryCardColumn,
           ]}
         >
           <View style={styles.summaryHeadingRow}>
@@ -164,94 +142,24 @@ export default function GoalDashboardOverview({
             </Text>
           ) : null}
         </View>
-      </View>
 
-      <View style={styles.streakCard}>
-        <View style={styles.streakMetric}>
-          <Text style={styles.streakValue}>{snapshot.currentStreak}</Text>
-          <Text style={styles.streakLabel}>Current Streak</Text>
-        </View>
-        <View style={styles.streakDivider} />
-        <View style={styles.streakMetric}>
-          <Text style={styles.streakValue}>{snapshot.longestStreak}</Text>
-          <Text style={styles.streakLabel}>Longest Streak</Text>
-        </View>
-      </View>
-
-      <View style={styles.goalsCard}>
-        <View style={styles.goalsHeader}>
-          <View style={styles.goalsHeaderText}>
-            <Text style={styles.summaryTitle}>Active Goals</Text>
-            <Text style={styles.goalsSubtitle}>
-              Goals needing attention are shown first. Full details stay below.
-            </Text>
-          </View>
-          <Text style={styles.goalCount}>{snapshot.goals.length}</Text>
-        </View>
-
-        {snapshot.goals.length === 0 ? (
-          <Text style={styles.emptyText}>
-            No active goals are assigned to this cycle yet.
+        <View style={[
+          styles.summaryCard,
+          styles.streakCard,
+          useThreeColumns && styles.summaryCardColumn,
+        ]}>
+          <Text style={styles.streakTitle}>Current Streak</Text>
+          <Text style={styles.streakValue}>
+            {snapshot.currentStreak} {snapshot.currentStreak === 1 ? 'day' : 'days'}
           </Text>
-        ) : (
-          <View style={styles.goalList}>
-            {snapshot.goals.map((goal) => (
-              <View key={goal.id} style={styles.goalRow}>
-                <View style={styles.goalTopRow}>
-                  <View style={styles.goalTitleWrap}>
-                    <Text style={styles.goalTitle}>{goal.title}</Text>
-                    <Text style={styles.goalMeta}>
-                      {goal.taskCompleted} of {goal.taskTotal} linked tasks
-                      {goal.milestoneTotal > 0
-                        ? ` • ${goal.milestoneCompleted} of ${goal.milestoneTotal} milestones`
-                        : ''}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.healthBadge,
-                      getHealthStyle(goal.healthStatus),
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.healthText,
-                        getHealthTextStyle(goal.healthStatus),
-                      ]}
-                    >
-                      {goal.healthLabel}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.goalProgressHeader}>
-                  <Text style={styles.goalHealthReason} numberOfLines={2}>
-                    {goal.healthReason}
-                  </Text>
-                  <Text style={styles.goalProgressValue}>
-                    {goal.taskProgress}%
-                  </Text>
-                </View>
-
-                <View style={styles.goalProgressTrack}>
-                  <View
-                    style={[
-                      styles.goalProgressFill,
-                      { width: getProgressWidth(goal.taskProgress) },
-                    ]}
-                  />
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
+          <Text style={styles.streakLabel}>Longest streak: {snapshot.longestStreak} days</Text>
+        </View>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   dashboard: {
     gap: 12,
     backgroundColor: 'transparent',
@@ -278,11 +186,10 @@ const styles = StyleSheet.create({
     color: '#4b5563',
   },
   summaryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 10,
     backgroundColor: 'transparent',
   },
+  summaryGridWide: { flexDirection: 'row', alignItems: 'stretch' },
   summaryCard: {
     width: '100%',
     padding: 13,
@@ -291,20 +198,16 @@ const styles = StyleSheet.create({
     borderColor: '#dbeafe',
     backgroundColor: 'white',
   },
-  summaryCardHalf: {
-    flexGrow: 1,
-    flexBasis: '47%',
-    width: 'auto',
-  },
+  summaryCardColumn: { flex: 1, minWidth: 0, width: 'auto' },
   summaryHeadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    flexWrap: 'wrap',
+    gap: 8,
     backgroundColor: 'transparent',
   },
   summaryTitle: {
-    flex: 1,
     fontSize: 15,
     fontWeight: '900',
     color: '#111827',
@@ -430,160 +333,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#6d28d9',
   },
-  streakCard: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#ddd6fe',
-    backgroundColor: '#f5f3ff',
-  },
-  streakMetric: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    backgroundColor: 'transparent',
-  },
-  streakValue: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#6d28d9',
-  },
-  streakLabel: {
-    marginTop: 2,
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#5b21b6',
-  },
-  streakDivider: {
-    width: 1,
-    marginVertical: 9,
-    backgroundColor: '#ddd6fe',
-  },
-  goalsCard: {
-    padding: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#c7d2fe',
-    backgroundColor: '#f8f7ff',
-  },
-  goalsHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: 'transparent',
-  },
-  goalsHeaderText: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  goalsSubtitle: {
-    marginTop: 3,
-    fontSize: 10,
-    lineHeight: 15,
-    color: '#6b7280',
-  },
-  goalCount: {
-    minWidth: 32,
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    borderRadius: 999,
-    textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#5b21b6',
-    backgroundColor: '#ede9fe',
-  },
-  goalList: {
-    marginTop: 10,
-    gap: 9,
-    backgroundColor: 'transparent',
-  },
-  goalRow: {
-    padding: 11,
-    borderRadius: 10,
-    backgroundColor: 'white',
-  },
-  goalTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: 'transparent',
-  },
-  goalTitleWrap: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  goalTitle: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '900',
-    color: '#111827',
-  },
-  goalMeta: {
-    marginTop: 3,
-    fontSize: 10,
-    lineHeight: 14,
-    color: '#6b7280',
-  },
-  healthBadge: {
-    paddingVertical: 4,
-    paddingHorizontal: 7,
-    borderRadius: 999,
-  },
-  healthHealthy: {
-    backgroundColor: '#dcfce7',
-  },
-  healthAttention: {
-    backgroundColor: '#fef3c7',
-  },
-  healthNoActivity: {
-    backgroundColor: '#e5e7eb',
-  },
-  healthText: {
-    fontSize: 9,
-    fontWeight: '900',
-  },
-  healthTextHealthy: {
-    color: '#166534',
-  },
-  healthTextAttention: {
-    color: '#92400e',
-  },
-  healthTextNoActivity: {
-    color: '#4b5563',
-  },
-  goalProgressHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 9,
-    backgroundColor: 'transparent',
-  },
-  goalHealthReason: {
-    flex: 1,
-    fontSize: 9,
-    lineHeight: 13,
-    color: '#6b7280',
-  },
-  goalProgressValue: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#7c3aed',
-  },
-  goalProgressTrack: {
-    height: 8,
-    marginTop: 5,
-    borderRadius: 999,
-    backgroundColor: '#ede9fe',
-    overflow: 'hidden',
-  },
-  goalProgressFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: '#7c3aed',
-  },
+  streakCard: { borderColor: '#ddd6fe', backgroundColor: '#f5f3ff' },
+  streakTitle: { color: '#111827', fontSize: 15, fontWeight: '900' },
+  streakValue: { color: '#6d28d9', fontSize: 25, fontWeight: '900', marginTop: 8 },
+  streakLabel: { color: '#5b21b6', fontSize: 12, fontWeight: '700', marginTop: 6 },
 });

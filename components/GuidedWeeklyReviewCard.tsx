@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Pressable,
-  StyleSheet,
   TextInput,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import type {
   WeeklyReview,
@@ -231,7 +231,7 @@ function ReviewField({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   card: {
     padding: 16,
     borderRadius: 16,

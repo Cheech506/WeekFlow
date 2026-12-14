@@ -134,7 +134,7 @@ test('completion sends reflections and uses backend totals without local task co
   expect(goals.completeApiGoal).toHaveBeenCalledWith(21, { learned: 'Review daily' });
   expect(value.goals[0]).toEqual(done);
   expect(value.goals[0].completionTaskTotal).toBe(8);
-  expect(celebrate).toHaveBeenCalledWith('goal', 'Study');
+  expect(celebrate).toHaveBeenCalledWith('goal', 'Study', { recap: { tasksCompleted: 5, milestonesCompleted: 2 } });
   expect(refreshTasks).not.toHaveBeenCalled();
 });
 test('repeating completion after a successful save does not celebrate or submit twice', async () => {

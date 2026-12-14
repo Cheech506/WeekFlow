@@ -24,7 +24,7 @@ export type PlanningCycleProgress = {
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
-function differenceInCalendarDays(
+export function differenceInCalendarDays(
   laterDate: Date,
   earlierDate: Date
 ) {

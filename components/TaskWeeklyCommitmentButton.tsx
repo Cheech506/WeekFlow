@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text } from '@/components/Themed';
 import { useCycle } from '@/context/CycleContext';
 import type { Task } from '@/context/TaskContext';
@@ -105,7 +106,7 @@ export function TaskWeeklyCommitmentButton({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   button: {
     minHeight: 38,
     justifyContent: 'center',

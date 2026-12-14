@@ -3,10 +3,10 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   useWindowDimensions,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { EmptyStateCard } from '@/components/EmptyStateCard';
 import HistoryFilters from '@/components/HistoryFilters';
 import PastCycleFolder from '@/components/PastCycleFolder';
@@ -1187,7 +1187,7 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   actionError: {
     color: '#b91c1c',
     marginBottom: 16,

@@ -3,11 +3,11 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   useWindowDimensions,
   View as NativeView,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import { Text, View } from '@/components/Themed';
 import {
   addDays,
@@ -362,7 +362,7 @@ export function TaskDatePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   overlay: {
     flex: 1,
     justifyContent: 'center',

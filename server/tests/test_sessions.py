@@ -186,8 +186,8 @@ def test_successful_authentication_updates_activity_not_absolute_expiration(sess
 
 
 @pytest.mark.parametrize("elapsed,allowed", [
-    (timedelta(minutes=30) - timedelta(microseconds=1), True),
-    (timedelta(minutes=30), False), (timedelta(minutes=31), False),
+    (timedelta(hours=6) - timedelta(microseconds=1), True),
+    (timedelta(hours=6), False), (timedelta(hours=6, minutes=1), False),
 ])
 def test_idle_timeout_boundary_is_enforced(session_db, elapsed, allowed):
     connection, db, clock = session_db

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import CycleReportSummary from '@/components/CycleReportSummary';
 import { Text, View } from '@/components/Themed';
 import { useCycleReviews } from '@/context/CycleReviewContext';
@@ -256,7 +257,7 @@ export default function PastCycleFolder({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   card: {
     borderWidth: 1,
     borderColor: '#d8dde6',

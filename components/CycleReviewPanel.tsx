@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
-  StyleSheet,
   TextInput,
 } from 'react-native';
 
+import { createAppearanceStyles } from '@/components/createAppearanceStyles';
 import CycleIdentityFields from '@/components/CycleIdentityFields';
 import CycleReportSummary from '@/components/CycleReportSummary';
 import { Text, View } from '@/components/Themed';
@@ -593,7 +593,7 @@ export default function CycleReviewPanel({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppearanceStyles({
   card: {
     marginTop: 18,
     padding: 18,
