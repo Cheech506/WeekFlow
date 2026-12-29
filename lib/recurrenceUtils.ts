@@ -20,6 +20,29 @@ export const RECURRENCE_FREQUENCIES = [
 export type RecurrenceFrequency =
   (typeof RECURRENCE_FREQUENCIES)[number];
 
+export const DEFAULT_RECURRING_GENERATION_HORIZON_DAYS = 30;
+export const MAX_RECURRING_GENERATION_HORIZON_DAYS = 366;
+
+/**
+ * Request enough calendar days to materialize a schedule with a known end.
+ * Open-ended schedules retain their rolling 30-day window. The server caps
+ * generation at the actual end date and accepts at most 366 days per request.
+ * Compare UTC date keys, not elapsed local time, so DST does not drop a day.
+ */
+export function getRecurringGenerationHorizonDays(
+  currentDate: string,
+  endDate?: string | null
+): number {
+  if (!endDate) return DEFAULT_RECURRING_GENERATION_HORIZON_DAYS;
+  const calendarDays = (Date.parse(endDate + 'T00:00:00Z') -
+    Date.parse(currentDate + 'T00:00:00Z')) / 86400000;
+  if (!Number.isFinite(calendarDays)) return DEFAULT_RECURRING_GENERATION_HORIZON_DAYS;
+  return Math.min(
+    MAX_RECURRING_GENERATION_HORIZON_DAYS,
+    Math.max(DEFAULT_RECURRING_GENERATION_HORIZON_DAYS, calendarDays)
+  );
+}
+
 export type NormalizedRecurringRuleInput = {
   title: string;
   notes: string | null;

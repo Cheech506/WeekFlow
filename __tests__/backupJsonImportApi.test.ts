@@ -1,6 +1,6 @@
 import { makeTask } from '@/__tests__/testFactories';
 import { ApiError } from '@/lib/api/apiClient';
-import { refreshApiBackup, type BackupImportCounts, type BackupRefreshResult } from '@/lib/api/backupMigrationApi';
+import { refreshApiBackup, restoreApiBackup, type BackupImportCounts, type BackupRefreshResult } from '@/lib/api/backupMigrationApi';
 import type { WeekFlowBackup } from '@/lib/backupValidation';
 
 const OPTIONS = { baseUrl: 'https://weekflow.test' };
@@ -191,4 +191,30 @@ test('a previously cancelled request never sends the file', async () => {
     kind: 'cancelled', mutationMayHaveSucceeded: false,
   });
   expect(fetchSpy).not.toHaveBeenCalled();
+});
+
+test('replacement restore uses a separate endpoint and explicit confirmation', async () => {
+  const restored = { ...result(), restore_completed: true, replaced_count: 4 };
+  respond(restored);
+  await expect(restoreApiBackup(backup(), OPTIONS)).resolves.toEqual(restored);
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  expect(fetchSpy.mock.calls[0][0]).toBe('https://weekflow.test/api/v1/backups/import/restore');
+  const body = JSON.parse(fetchSpy.mock.calls[0][1].body);
+  expect(body.confirmation).toBe('REPLACE');
+  expect(body.backup.data.tasks[0].id).toBe(101);
+});
+
+test('replacement restore requires an acknowledgement specific to replacement', async () => {
+  respond(result());
+  await expect(restoreApiBackup(backup(), OPTIONS)).rejects.toMatchObject({
+    kind: 'invalid-response', mutationMayHaveSucceeded: true,
+  });
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+});
+
+test('replacement restore rejects invalid replaced-record counts', async () => {
+  respond({ ...result(), restore_completed: true, replaced_count: -1 });
+  await expect(restoreApiBackup(backup(), OPTIONS)).rejects.toMatchObject({
+    kind: 'invalid-response', mutationMayHaveSucceeded: true,
+  });
 });

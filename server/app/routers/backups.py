@@ -18,6 +18,8 @@ from app.schemas import (
     BackupImportPreviewResult,
     BackupImportResult,
     BackupRefreshResult,
+    BackupRestoreRequest,
+    BackupRestoreResult,
     WeekFlowBackupImportRequest,
 )
 from app.services import (
@@ -28,6 +30,7 @@ from app.services import (
 )
 
 from app.services.backup_export import BackupExportError, export_backup
+from app.services.backup_restore import restore_backup
 
 
 router = APIRouter(
@@ -193,4 +196,33 @@ def refresh_complete_backup(
                 "message": refresh_conflict_message(error),
                 "conflicts": error.conflict_identities,
             },
+        ) from error
+
+
+@router.post(
+    "/import/restore",
+    response_model=BackupRestoreResult,
+    summary="Replace all WeekFlow data with a confirmed JSON backup",
+)
+def restore_complete_backup(
+    request: BackupRestoreRequest,
+    db: Session = Depends(get_db),
+) -> BackupRestoreResult:
+    """Replace portable data only; authentication and server settings remain."""
+    try:
+        return restore_backup(backup=request.backup, db=db)
+    except BackupImportConflictError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": refresh_conflict_message(error).replace(
+                    "backup refresh", "backup restore", 1
+                ),
+                "conflicts": error.conflict_identities,
+            },
+        ) from error
+    except SQLAlchemyError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The database could not complete the replacement restore. Check the server before retrying.",
         ) from error

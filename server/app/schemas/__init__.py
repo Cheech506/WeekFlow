@@ -24,6 +24,8 @@ from app.schemas.backup_import import (
     WeekFlowBackupImportRequest,
     WeekFlowBackupMetadata,
     BackupRefreshResult,
+    BackupRestoreRequest,
+    BackupRestoreResult,
 )
 from app.schemas.planning_cycle import (
     PlanningCycleCreate,
@@ -124,6 +126,8 @@ __all__ = [
     "BackupPlanningCycleItem",
     "BackupRecurringExceptionItem",
     "BackupRefreshResult",
+    "BackupRestoreRequest",
+    "BackupRestoreResult",
     "BackupRecurringRuleItem",
     "BackupTaskTemplateItem",
     "BackupWeeklyCommitmentItem",

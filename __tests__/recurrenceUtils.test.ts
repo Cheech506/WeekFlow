@@ -6,12 +6,39 @@ import {
 
 import {
   getRecurringOccurrenceDateKeys,
+  getRecurringGenerationHorizonDays,
   normalizeWeekdays,
   validateAndNormalizeRecurringRuleInput,
 } from '../lib/recurrenceUtils';
 import { makeRecurringRule } from './testFactories';
 
 describe('recurrenceUtils', () => {
+
+  test('covers all 12 Sunday reviews even when the cycle starts in the future', () => {
+    const rule = makeRecurringRule({
+      frequency: 'certainDays',
+      startDate: '2027-01-10',
+      endDate: '2027-03-28',
+      weekdays: [0],
+    });
+    const currentDate = new Date(2026, 11, 29, 12);
+    const horizon = getRecurringGenerationHorizonDays('2026-12-29', rule.endDate);
+    expect(horizon).toBe(89);
+    expect(getRecurringOccurrenceDateKeys(rule, currentDate, horizon)).toEqual([
+      '2027-01-10', '2027-01-17', '2027-01-24', '2027-01-31',
+      '2027-02-07', '2027-02-14', '2027-02-21', '2027-02-28',
+      '2027-03-07', '2027-03-14', '2027-03-21', '2027-03-28',
+    ]);
+  });
+
+  test('retains the rolling window for unbounded and short rules and respects the API maximum', () => {
+    expect(getRecurringGenerationHorizonDays('2026-12-29', null)).toBe(30);
+    expect(getRecurringGenerationHorizonDays('2026-12-29', '2027-01-12')).toBe(30);
+    expect(getRecurringGenerationHorizonDays('2026-12-29', '2026-12-20')).toBe(30);
+    expect(getRecurringGenerationHorizonDays('2026-12-29', '2030-01-01')).toBe(366);
+    expect(getRecurringGenerationHorizonDays('2027-02-01', '2027-04-01')).toBe(59);
+  });
+
   test('normalizes selected weekdays', () => {
     expect(
       normalizeWeekdays([5, 1, 5, -1, 7, 3])

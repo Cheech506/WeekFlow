@@ -20,7 +20,7 @@ import { useWeeklyReviews } from '@/context/WeeklyReviewContext';
 import { COMPLETION_FEEDBACK_OPTIONS, type CompletionFeedbackKey } from '@/lib/celebrationUtils';
 import { ApiError } from '@/lib/api/apiClient';
 import { exportApiBackup } from '@/lib/api/backupExportApi';
-import { refreshApiBackup, type BackupRefreshResult } from '@/lib/api/backupMigrationApi';
+import { refreshApiBackup, restoreApiBackup, type BackupRefreshResult, type BackupRestoreResult } from '@/lib/api/backupMigrationApi';
 import {
   inspectWeekFlowBackupJson, type BackupCounts, type PickedWeekFlowBackup, type WeekFlowBackup,
 } from '@/lib/backupValidation';
@@ -140,7 +140,8 @@ export default function SettingsScreen() {
   const [backupPhase, setBackupPhase] = useState<BackupPhase>('idle');
   const [backupMessage, setBackupMessage] = useState<StatusMessage | null>(null);
   const [pickedBackup, setPickedBackup] = useState<PickedWeekFlowBackup | null>(null);
-  const [importResult, setImportResult] = useState<BackupRefreshResult | null>(null);
+  const [importResult, setImportResult] = useState<BackupRefreshResult | BackupRestoreResult | null>(null);
+  const [restoreMode, setRestoreMode] = useState(false);
   const [uncertainImport, setUncertainImport] = useState<'unchecked' | 'checked' | null>(null);
   const backupInProgressRef = useRef(false);
   const pickedBackupRef = useRef<PickedWeekFlowBackup | null>(null);
@@ -224,6 +225,7 @@ export default function SettingsScreen() {
     if (backupActionBlocked() || uncertainImportRef.current) return;
     backupInProgressRef.current = true;
     setBackupPhase('choosing');
+    setRestoreMode(false);
     setBackupMessage(null);
     setImportResult(null);
     pickedBackupRef.current = null;
@@ -243,9 +245,9 @@ export default function SettingsScreen() {
     }
   }
 
-  async function handleConfirmImport(expected: PickedWeekFlowBackup) {
+  async function handleConfirmImport(expected: PickedWeekFlowBackup, replaceAll = false) {
     const selected = pickedBackupRef.current;
-    if (backupActionBlocked() || uncertainImportRef.current || !selected || selected !== expected) return;
+    if (backupActionBlocked() || uncertainImportRef.current || !selected || selected !== expected || replaceAll !== restoreMode) return;
     backupInProgressRef.current = true;
     setBackupPhase('importing');
     setBackupMessage(null);
@@ -253,11 +255,12 @@ export default function SettingsScreen() {
     let acknowledged = false;
     try {
       // Only this explicit confirmation sends the selected file to PostgreSQL.
-      const result = await refreshApiBackup(selected.backup);
+      const result = await (replaceAll ? restoreApiBackup(selected.backup) : refreshApiBackup(selected.backup));
       acknowledged = true;
       pickedBackupRef.current = null;
       if (mountedRef.current) {
         setPickedBackup(null);
+        setRestoreMode(false);
         setImportResult(result);
         setBackupPhase('reloading');
       }
@@ -288,6 +291,7 @@ export default function SettingsScreen() {
     if (backupActionBlocked() || uncertainImportRef.current) return;
     pickedBackupRef.current = null;
     setPickedBackup(null);
+    setRestoreMode(false);
     setBackupMessage(null);
   }
 
@@ -595,19 +599,49 @@ export default function SettingsScreen() {
                 Affected records will be imported without those missing links.
               </Text>
             )}
-            <Text style={[styles.description, { color: dark ? '#fbbf24' : '#92400e' }]}>
-              Matching server records will use this file’s values, including completion status.
-              An older file can overwrite newer changes. Existing PostgreSQL IDs stay the same;
-              records absent from this file are kept, except unfinished recurring tasks
-              explicitly marked skipped. Completed history is preserved when applying skips.
-              Choosing the file has not imported anything.
-            </Text>
+            {restoreMode ? (
+              <Text accessibilityRole="alert" style={[styles.description, { color: dark ? '#fca5a5' : '#991b1b' }]}>
+                Replace all WeekFlow data on THIS server with this file. All existing tasks, goals,
+                planning cycles, reviews and other backup records will be removed and recreated from
+                the file. Records missing from the file will be lost. Internal PostgreSQL IDs may change.
+                Your login and server configuration are not replaced. Export a backup of this server first.
+                No data will change until you confirm replacement.
+              </Text>
+            ) : (
+              <Text style={[styles.description, { color: dark ? '#fbbf24' : '#92400e' }]}>
+                Matching server records will use this file’s values, including completion status.
+                An older file can overwrite newer changes. Existing PostgreSQL IDs stay the same;
+                records absent from this file are kept, except unfinished recurring tasks
+                explicitly marked skipped. Completed history is preserved when applying skips.
+                Choosing the file has not imported anything.
+              </Text>
+            )}
             <View style={styles.backupActions}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Confirm JSON import to PostgreSQL"
-                disabled={busy} onPress={() => { void handleConfirmImport(pickedBackup); }}
-                style={[styles.button, styles.importButton, busy && styles.disabled]}>
-                <Text style={styles.importButtonText}>{backupPhase === 'importing' ? 'Importing…' : 'Confirm import and update'}</Text>
-              </Pressable>
+              {restoreMode ? (
+                <>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Confirm replacement restore"
+                    disabled={busy} onPress={() => { void handleConfirmImport(pickedBackup, true); }}
+                    style={[styles.button, styles.restoreButton, busy && styles.disabled]}>
+                    <Text style={styles.importButtonText}>{backupPhase === 'importing' ? 'Restoring…' : 'Confirm replace all data'}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Back to merge import"
+                    disabled={busy} onPress={() => setRestoreMode(false)} style={[styles.button, busy && styles.disabled]}>
+                    <Text style={styles.buttonText}>Back to merge</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Confirm JSON import to PostgreSQL"
+                    disabled={busy} onPress={() => { void handleConfirmImport(pickedBackup); }}
+                    style={[styles.button, styles.importButton, busy && styles.disabled]}>
+                    <Text style={styles.importButtonText}>{backupPhase === 'importing' ? 'Importing…' : 'Confirm import and update'}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Choose replacement restore"
+                    disabled={busy} onPress={() => setRestoreMode(true)} style={[styles.button, busy && styles.disabled]}>
+                    <Text style={styles.buttonText}>Restore exact copy…</Text>
+                  </Pressable>
+                </>
+              )}
               <Pressable accessibilityRole="button" accessibilityLabel="Cancel selected JSON backup"
                 disabled={busy} onPress={cancelSelectedBackup} style={[styles.button, busy && styles.disabled]}>
                 <Text style={styles.buttonText}>Cancel</Text>
@@ -623,15 +657,24 @@ export default function SettingsScreen() {
         )}
         {importResult && (
           <View style={[styles.backupCard, cardColor]}>
-            <Text style={styles.preferenceTitle}>PostgreSQL import completed</Text>
+            <Text style={styles.preferenceTitle}>{'restore_completed' in importResult ? 'PostgreSQL restore completed' : 'PostgreSQL import completed'}</Text>
             <Text>Records checked: {importResult.total_records}</Text>
             <Text>Created: {importResult.created_count}</Text>
-            <Text>Updated: {importResult.updated_count}</Text>
-            <Text>Unchanged: {importResult.already_imported_count}</Text>
-            {(importResult.removed_recurring_tasks_count ?? 0) > 0 && (
-              <Text>{`Removed skipped recurring tasks: ${importResult.removed_recurring_tasks_count}`}</Text>
+            {'restore_completed' in importResult ? (
+              <>
+                <Text>{`Previous server records replaced: ${importResult.replaced_count}`}</Text>
+                <Text style={[styles.description, mutedColor]}>The selected backup replaced this server’s WeekFlow data. Login and server configuration were retained. The JSON file was not changed.</Text>
+              </>
+            ) : (
+              <>
+                <Text>Updated: {importResult.updated_count}</Text>
+                <Text>Unchanged: {importResult.already_imported_count}</Text>
+                {(importResult.removed_recurring_tasks_count ?? 0) > 0 && (
+                  <Text>{`Removed skipped recurring tasks: ${importResult.removed_recurring_tasks_count}`}</Text>
+                )}
+                <Text style={[styles.description, mutedColor]}>The JSON file was not changed. Existing PostgreSQL IDs were preserved.</Text>
+              </>
             )}
-            <Text style={[styles.description, mutedColor]}>The JSON file was not changed. Existing PostgreSQL IDs were preserved.</Text>
           </View>
         )}
         {uncertainImport !== null && (
@@ -694,6 +737,7 @@ const styles = createAppearanceStyles({
   backupCountGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, backgroundColor: 'transparent' },
   backupCount: { flexBasis: 210, flexGrow: 1 },
   importButton: { backgroundColor: '#b45309', borderColor: '#b45309' },
+  restoreButton: { backgroundColor: '#b91c1c', borderColor: '#b91c1c' },
   importButtonText: { color: '#ffffff', fontWeight: '800' },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, backgroundColor: 'transparent' },
   metricCard: { flexGrow: 1, flexBasis: 180, borderWidth: 1, borderRadius: 16, padding: 18, gap: 8 },

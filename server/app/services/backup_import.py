@@ -592,8 +592,10 @@ def reconnect_task_relationships(
 def import_backup(
     backup: WeekFlowBackupImportRequest,
     db: Session,
+    *,
+    commit: bool = True,
 ) -> BackupImportResult:
-    """Import a complete backup atomically and make retries safe."""
+    """Import a complete backup atomically; restore can own the outer commit."""
 
     try:
         # These names come from our models, never from the backup.
@@ -664,7 +666,8 @@ def import_backup(
             plan=plan,
             internal_ids=internal_ids,
         )
-        db.commit()
+        if commit:
+            db.commit()
 
     except IntegrityError as error:
         db.rollback()

@@ -22,7 +22,7 @@ jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({ File: jest.fn(), Paths: { cache: 'cache:///weekflow' } }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
 jest.mock('@/lib/api/backupExportApi', () => ({ exportApiBackup: jest.fn() }));
-jest.mock('@/lib/api/backupMigrationApi', () => ({ refreshApiBackup: jest.fn() }));
+jest.mock('@/lib/api/backupMigrationApi', () => ({ refreshApiBackup: jest.fn(), restoreApiBackup: jest.fn() }));
 import SettingsScreen from '@/app/settings';
 import { useAuth, type AuthContextValue } from '@/context/AuthContext';
 import { useBrainDumps } from '@/context/BrainDumpContext';
@@ -39,7 +39,7 @@ import { createRoot } from 'test-renderer';
 import { makeTask } from '@/__tests__/testFactories';
 import { ApiError } from '@/lib/api/apiClient';
 import { exportApiBackup } from '@/lib/api/backupExportApi';
-import { refreshApiBackup, type BackupImportCounts, type BackupRefreshResult } from '@/lib/api/backupMigrationApi';
+import { refreshApiBackup, restoreApiBackup, type BackupImportCounts, type BackupRefreshResult } from '@/lib/api/backupMigrationApi';
 import { DEFAULT_COMPLETION_FEEDBACK } from '@/lib/celebrationUtils';
 import type { WeekFlowBackup } from '@/lib/backupValidation';
 import * as DocumentPicker from 'expo-document-picker';
@@ -673,4 +673,29 @@ test('can switch off milestone feedback independently', async () => {
   await act(async () => { milestone.props.onValueChange(false); });
   expect(setFeedbackPreference).toHaveBeenCalledWith('milestone', false);
   expect(setCelebrationsEnabled).not.toHaveBeenCalled();
+});
+
+test('replacement restore requires a separate warning and confirmation', async () => {
+  jest.mocked(restoreApiBackup).mockClear();
+  jest.mocked(restoreApiBackup).mockResolvedValue({
+    ...importResult(), restore_completed: true, replaced_count: 1595,
+  });
+  await mount(); await press(IMPORT); await press('Choose replacement restore');
+  expect(text()).toContain('Records missing from the file will be lost');
+  expect(restoreApiBackup).not.toHaveBeenCalled();
+  await press('Confirm replacement restore');
+  expect(restoreApiBackup).toHaveBeenCalledTimes(1);
+  expect(restoreApiBackup).toHaveBeenCalledWith(backup());
+  expect(refreshApiBackup).not.toHaveBeenCalled();
+  expect(text()).toContain('Previous server records replaced: 1595');
+  for (const refresh of refreshes) expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+test('backing out of replacement does not send any data', async () => {
+  jest.mocked(restoreApiBackup).mockClear();
+  await mount(); await press(IMPORT); await press('Choose replacement restore');
+  await press('Back to merge import');
+  expect(restoreApiBackup).not.toHaveBeenCalled();
+  expect(refreshApiBackup).not.toHaveBeenCalled();
+  expect(text()).toContain('Confirm import and update');
 });

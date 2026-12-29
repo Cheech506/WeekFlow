@@ -25,7 +25,7 @@ import * as rulesApi from '@/lib/api/recurringRuleApi';
 import * as workflowsApi from '@/lib/api/recurringTaskWorkflowApi';
 import * as tasksApi from '@/lib/api/taskApi';
 import * as templatesApi from '@/lib/api/taskTemplateApi';
-import { getLocalDateKey, getNextOccurrenceDateKey } from '@/lib/dateUtils';
+import { addDays, getLocalDateKey, getNextOccurrenceDateKey } from '@/lib/dateUtils';
 import React, { act } from 'react';
 import { createRoot } from 'test-renderer';
 
@@ -97,6 +97,85 @@ test('startup generates server occurrences then loads all three lists without SQ
   expect(value.isLoading).toBe(false);
   expect(value.error).toBeNull();
   expect(rules.generateApiRecurringTasks.mock.invocationCallOrder[0]).toBeLessThan(tasks.fetchApiTasks.mock.invocationCallOrder[0]);
+});
+
+function longSchedule() {
+  const today = new Date();
+  const currentDate = getLocalDateKey(today);
+  const endDate = getLocalDateKey(addDays(today, 89));
+  return {
+    currentDate,
+    endDate,
+    input: { ...scheduleInput, startDate: currentDate, endDate },
+    finiteRule: { ...rule, startDate: currentDate, endDate },
+  };
+}
+
+test('refresh backfills active finite schedules without extending open-ended or paused schedules', async () => {
+  const { currentDate, finiteRule } = longSchedule();
+  const openRule = { ...rule, id: 42 };
+  const pausedRule = { ...finiteRule, id: 43, active: false };
+  rules.fetchApiRecurringRules.mockResolvedValue([finiteRule, openRule, pausedRule]);
+  await mount();
+  expect(rules.generateApiRecurringTasks.mock.calls.map(([input]) => input)).toEqual([
+    { currentDate, horizonDays: 30 },
+    { currentDate, horizonDays: 89, recurringRuleId: finiteRule.id },
+  ]);
+  expect(rules.generateApiRecurringTasks.mock.invocationCallOrder[1]).toBeLessThan(
+    tasks.fetchApiTasks.mock.invocationCallOrder[0]
+  );
+  expect(value.recurringRules).toEqual([finiteRule, openRule, pausedRule]);
+  rules.generateApiRecurringTasks.mockClear();
+  await act(async () => { await value.refreshTasks(); });
+  expect(rules.generateApiRecurringTasks).toHaveBeenLastCalledWith(
+    { currentDate, horizonDays: 89, recurringRuleId: finiteRule.id }
+  );
+});
+
+test('new finite schedules generate through their end date before loading tasks', async () => {
+  await mount();
+  const { currentDate, input, finiteRule } = longSchedule();
+  rules.createApiRecurringRule.mockResolvedValue(finiteRule);
+  rules.generateApiRecurringTasks.mockClear();
+  await act(async () => { await value.createRecurringTask(input); });
+  expect(rules.generateApiRecurringTasks).toHaveBeenCalledWith(
+    { currentDate, horizonDays: 89, recurringRuleId: finiteRule.id }
+  );
+});
+
+test('all finite schedule editing workflows request an extended horizon', async () => {
+  await mount();
+  const { currentDate, input, finiteRule } = longSchedule();
+  workflows.convertApiTaskToRecurring.mockResolvedValue({ ...workflow, rule: finiteRule });
+  workflows.editApiRecurringSeries.mockResolvedValue({ rule: finiteRule, generation, deletedTaskIds: [], updatedTaskIds: [] });
+  workflows.editApiRecurringFromOccurrence.mockResolvedValue({ ...workflow, rule: finiteRule });
+  rules.generateApiRecurringTasks.mockClear();
+  await act(async () => { await value.convertTaskToRecurring(12, input); });
+  expect(workflows.convertApiTaskToRecurring).toHaveBeenCalledWith(12, {
+    ...input, currentDate, horizonDays: 89,
+  });
+  await act(async () => { await value.updateRecurringTask(41, input); });
+  expect(workflows.editApiRecurringSeries).toHaveBeenCalledWith(41, {
+    ...input, currentDate, horizonDays: 89,
+  });
+  const { startDate, ...occurrenceInput } = input;
+  await act(async () => { await value.updateRecurringTaskFromOccurrence(12, occurrenceInput); });
+  expect(workflows.editApiRecurringFromOccurrence).toHaveBeenCalledWith(12, {
+    ...occurrenceInput, currentDate, horizonDays: 89,
+  });
+  expect(rules.generateApiRecurringTasks).not.toHaveBeenCalled();
+});
+
+test('resuming a paused finite rule generates through its end date', async () => {
+  const { currentDate, finiteRule } = longSchedule();
+  rules.fetchApiRecurringRules.mockResolvedValue([{ ...finiteRule, active: false }]);
+  await mount();
+  rules.updateApiRecurringRule.mockResolvedValue(finiteRule);
+  rules.generateApiRecurringTasks.mockClear();
+  await act(async () => { await value.toggleRecurringRule(finiteRule.id); });
+  expect(rules.generateApiRecurringTasks).toHaveBeenCalledWith(
+    { currentDate, horizonDays: 89, recurringRuleId: finiteRule.id }
+  );
 });
 
 test('a startup failure stays visible and finishes loading', async () => {

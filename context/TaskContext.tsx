@@ -24,6 +24,10 @@ import {
 } from '@/lib/api/taskTemplateApi';
 import { getTaskCompletionMoments } from '@/lib/celebrationUtils';
 import { getLocalDateKey, getNextOccurrenceDateKey } from '@/lib/dateUtils';
+import {
+  DEFAULT_RECURRING_GENERATION_HORIZON_DAYS,
+  getRecurringGenerationHorizonDays,
+} from '@/lib/recurrenceUtils';
 import type {
   CreateRecurringRuleInput, DeleteRecurringRuleMode, RecurrenceFrequency,
   RecurringRule, UpdateRecurringRuleFromOccurrenceInput, UpdateRecurringRuleInput,
@@ -134,9 +138,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       : [record, ...current]);
   }, [storeTemplates]);
 
-  const readTaskData = useCallback(async () => {
+  const readTaskData = useCallback(async (knownRules?: ApiRecurringRule[]) => {
     const [loadedTasks, loadedRules, loadedTemplates] = await Promise.all([
-      fetchApiTasks(), fetchApiRecurringRules(), fetchApiTaskTemplates(),
+      fetchApiTasks(), knownRules ?? fetchApiRecurringRules(), fetchApiTaskTemplates(),
     ]);
     if (mountedRef.current) {
       storeTasks(loadedTasks);
@@ -145,11 +149,14 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     }
   }, [storeTasks, storeRules, storeTemplates]);
 
-  const generateOccurrences = useCallback((recurringRuleId?: number) =>
+  const generateOccurrences = useCallback((
+    rule?: ApiRecurringRule,
+    currentDate = getLocalDateKey(new Date())
+  ) =>
     generateApiRecurringTasks({
-      currentDate: getLocalDateKey(new Date()),
-      horizonDays: 30,
-      ...(recurringRuleId === undefined ? {} : { recurringRuleId }),
+      currentDate,
+      horizonDays: getRecurringGenerationHorizonDays(currentDate, rule?.endDate),
+      ...(rule === undefined ? {} : { recurringRuleId: rule.id }),
     }), []);
 
   const refreshTasks = useCallback(() => enqueue(async () => {
@@ -159,8 +166,18 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     try {
       // Replace SQLite's ensureRecurringOccurrences with server-side generation.
       // The backend owns uniqueness, skip records, and recurring task links.
-      await generateOccurrences();
-      await readTaskData();
+      const currentDate = getLocalDateKey(new Date());
+      // Keep the default rolling window for every schedule. Backfill longer
+      // finite schedules individually so they do not extend unrelated rules.
+      await generateOccurrences(undefined, currentDate);
+      const loadedRules = await fetchApiRecurringRules();
+      for (const rule of loadedRules) {
+        if (rule.active && getRecurringGenerationHorizonDays(currentDate, rule.endDate) >
+            DEFAULT_RECURRING_GENERATION_HORIZON_DAYS) {
+          await generateOccurrences(rule, currentDate);
+        }
+      }
+      await readTaskData(loadedRules);
     } catch (cause) {
       const failure = asError(cause);
       if (mountedRef.current) setError(failure);
@@ -257,13 +274,15 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   const createRecurringTask = useCallback(async (input: CreateRecurringRuleInput) => {
     const details = fullScheduleInput(input);
     await saveChange('rule:create', () => createApiRecurringRule(details), async (rule) => {
-      await generateOccurrences(rule.id);
+      await generateOccurrences(rule);
       await readTaskData();
     });
   }, [generateOccurrences, readTaskData, saveChange]);
 
   const convertTaskToRecurring = useCallback(async (taskId: number, input: CreateRecurringRuleInput) => {
-    const request = { ...fullScheduleInput(input), currentDate: getLocalDateKey(new Date()), horizonDays: 30 };
+    const currentDate = getLocalDateKey(new Date());
+    const request = { ...fullScheduleInput(input), currentDate,
+      horizonDays: getRecurringGenerationHorizonDays(currentDate, input.endDate) };
     await saveChange(`task:${taskId}`, () => convertApiTaskToRecurring(taskId, request), async () => {
       // Conversion already generates occurrences in its database transaction.
       await readTaskData();
@@ -273,10 +292,11 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   const updateRecurringTask = useCallback(async (
     id: number, input: UpdateRecurringRuleInput
   ) => {
+    const currentDate = getLocalDateKey(new Date());
     const request = {
       ...fullScheduleInput(input),
-      currentDate: getLocalDateKey(new Date()),
-      horizonDays: 30,
+      currentDate,
+      horizonDays: getRecurringGenerationHorizonDays(currentDate, input.endDate),
     };
     await saveChange(`rule:${id}`, () => editApiRecurringSeries(id, request), async () => {
       // The backend already saved the schedule and rebuilt its tasks together.
@@ -288,11 +308,12 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   const updateRecurringTaskFromOccurrence = useCallback(async (
     taskId: number, input: UpdateRecurringRuleFromOccurrenceInput
   ) => {
+    const currentDate = getLocalDateKey(new Date());
     const request = {
       title: input.title, notes: input.notes ?? '', priority: input.priority ?? 0,
       goalId: input.goalId ?? null, frequency: input.frequency,
       endDate: input.endDate ?? null, weekdays: [...(input.weekdays ?? [])],
-      currentDate: getLocalDateKey(new Date()), horizonDays: 30,
+      currentDate, horizonDays: getRecurringGenerationHorizonDays(currentDate, input.endDate),
     };
     await saveChange(`task:${taskId}`, () => editApiRecurringFromOccurrence(taskId, request), async () => {
       await readTaskData();
@@ -305,7 +326,7 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       if (!rule) throw new Error('Refresh schedules before changing this record.');
       return updateApiRecurringRule(id, { active: !rule.active });
     }, async (rule) => {
-      if (rule.active) await generateOccurrences(rule.id);
+      if (rule.active) await generateOccurrences(rule);
       await readTaskData();
     });
   }, [generateOccurrences, readTaskData, saveChange]);

@@ -296,3 +296,47 @@ export async function refreshApiBackup(
     body: validated,
   });
 }
+
+
+/** Replacement restore is separate from merge and regenerates native IDs. */
+export type BackupRestoreResult = BackupImportResult & {
+  restore_completed: true;
+  replaced_count: number;
+};
+
+export async function restoreApiBackup(
+  backup: WeekFlowBackup,
+  options: BackupMigrationApiOptions = {}
+): Promise<BackupRestoreResult> {
+  const validated = parseWeekFlowBackup(backup);
+  const expectedCounts = Object.fromEntries(BACKUP_COLLECTION_NAMES.map(name =>
+    [name, validated.data[BACKUP_DATA_NAMES[name]].length]
+  )) as BackupImportCounts;
+  const total = BACKUP_COLLECTION_NAMES.reduce((sum, name) => sum + expectedCounts[name], 0);
+
+  return apiRequest('/api/v1/backups/import/restore', value => {
+    if (!isRecord(value) || !isBackupImportResult(value) ||
+        !('restore_completed' in value) || value.restore_completed !== true ||
+        !('replaced_count' in value) || !isNonNegativeInteger(value.replaced_count)) {
+      throw new Error('The backup restore returned an invalid response.');
+    }
+    const matches = value.total_records === total &&
+      value.created_count === total && value.already_imported_count === 0 &&
+      Date.parse(value.exported_at) === Date.parse(validated.exportedAt) &&
+      value.app_version === validated.metadata.appVersion &&
+      value.database_changed === (total + value.replaced_count > 0) &&
+      BACKUP_COLLECTION_NAMES.every(name =>
+        value.created_counts[name] === expectedCounts[name] &&
+        value.already_imported_counts[name] === 0
+      );
+    if (!matches) {
+      throw new Error('The backup restore response does not match the selected file.');
+    }
+    return value as BackupRestoreResult;
+  }, {
+    timeoutMs: 120_000,
+    ...options,
+    method: 'POST',
+    body: { backup: validated, confirmation: 'REPLACE' },
+  });
+}

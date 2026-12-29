@@ -612,3 +612,16 @@ class BackupRefreshResult(BackupImportResult):
     # Destination tasks removed by explicit skips are not input-file records.
     removed_recurring_tasks_count: NonNegativeInt = 0
     refresh_completed: Literal[True] = True
+
+class BackupRestoreRequest(BackupSchema):
+    """Require explicit confirmation before replacing destination data."""
+
+    backup: WeekFlowBackupImportRequest
+    confirmation: Literal["REPLACE"]
+
+
+class BackupRestoreResult(BackupImportResult):
+    """Count imported file records and separately count removed destination records."""
+
+    restore_completed: Literal[True] = True
+    replaced_count: NonNegativeInt
